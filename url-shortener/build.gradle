@@ -1,7 +1,7 @@
 plugins {
     id 'java'
     id 'war'
-    id 'org.gretty' version '4.1.1'
+    id 'org.gretty' version '4.1.3'
 }
 
 group = 'io.github.meeth'
@@ -18,7 +18,7 @@ repositories {
 
 dependencies {
     // Servlet API (provided by Tomcat at runtime)
-    providedCompile 'javax.servlet:javax.servlet-api:4.0.1'
+    providedCompile 'jakarta.servlet:jakarta.servlet-api:6.0.0'
 
     // PostgreSQL JDBC driver
     implementation 'org.postgresql:postgresql:42.7.3'
@@ -30,7 +30,7 @@ dependencies {
 gretty {
     httpPort        = 8080
     contextPath     = '/'
-    servletContainer = 'tomcat9'
+    servletContainer = 'tomcat10'
 }
 
 // Ensure resources (db.properties) end up on the classpath

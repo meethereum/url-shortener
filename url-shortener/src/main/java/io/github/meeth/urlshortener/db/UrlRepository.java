@@ -54,7 +54,6 @@ public class UrlRepository {
         this.dbUsername = props.getProperty("db.username");
         this.dbPassword = props.getProperty("db.password");
 
-        // Load the PostgreSQL JDBC driver explicitly (required for some containers)
         try {
             Class.forName("org.postgresql.Driver");
         } catch (ClassNotFoundException e) {
@@ -67,120 +66,67 @@ public class UrlRepository {
         return DriverManager.getConnection(dbUrl, dbUsername, dbPassword);
     }
 
-    // ------------------------------------------------------------------
-    // save
-    // ------------------------------------------------------------------
-
     /**
      * Persists a new short-code → original-URL mapping.
-     *
-     * TODO: Step 1 — open a connection via getConnection()
-     * TODO: Step 2 — prepare the SQL:
-     *                  INSERT INTO urls (code, original_url) VALUES (?, ?)
-     * TODO: Step 3 — bind parameter 1 to `code` and parameter 2 to `originalUrl`
-     * TODO: Step 4 — call executeUpdate() to run the insert
-     * TODO: Step 5 — close the PreparedStatement and Connection in a finally block
-     *                (or use try-with-resources)
      */
     public void save(String code, String originalUrl) throws SQLException {
-        // TODO: implement as described above
         String sql = "INSERT INTO urls (code, original_url) VALUES (?, ?)";
         try (Connection conn = getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            // TODO: ps.setString(1, code);
-            // TODO: ps.setString(2, originalUrl);
-            // TODO: ps.executeUpdate();
+            ps.setString(1, code);
+            ps.setString(2, originalUrl);
+            ps.executeUpdate();
         }
     }
-
-    // ------------------------------------------------------------------
-    // findByCode
-    // ------------------------------------------------------------------
 
     /**
      * Looks up the original URL for a given short code.
      * Returns null if no matching record is found.
-     *
-     * TODO: Step 1 — open a connection via getConnection()
-     * TODO: Step 2 — prepare the SQL:
-     *                  SELECT original_url FROM urls WHERE code = ?
-     * TODO: Step 3 — bind parameter 1 to `code`
-     * TODO: Step 4 — call executeQuery() and advance the ResultSet with rs.next()
-     * TODO: Step 5 — if a row exists, return rs.getString("original_url")
-     * TODO: Step 6 — if no row exists, return null
-     * TODO: Step 7 — close resources in a finally block (or try-with-resources)
      */
     public String findByCode(String code) throws SQLException {
-        // TODO: implement as described above
         String sql = "SELECT original_url FROM urls WHERE code = ?";
         try (Connection conn = getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            // TODO: ps.setString(1, code);
-            // TODO: try (ResultSet rs = ps.executeQuery()) { if (rs.next()) return rs.getString("original_url"); }
+            ps.setString(1, code);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return rs.getString("original_url");
+                }
+            }
         }
         return null;
     }
 
-    // ------------------------------------------------------------------
-    // incrementHitCount
-    // ------------------------------------------------------------------
-
     /**
      * Increments the hit_count for the given short code by 1.
-     *
-     * TODO: Step 1 — open a connection via getConnection()
-     * TODO: Step 2 — prepare the SQL:
-     *                  UPDATE urls SET hit_count = hit_count + 1 WHERE code = ?
-     * TODO: Step 3 — bind parameter 1 to `code`
-     * TODO: Step 4 — call executeUpdate()
-     * TODO: Step 5 — close resources in a finally block (or try-with-resources)
      */
     public void incrementHitCount(String code) throws SQLException {
-        // TODO: implement as described above
         String sql = "UPDATE urls SET hit_count = hit_count + 1 WHERE code = ?";
         try (Connection conn = getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
-            // TODO: ps.setString(1, code);
-            // TODO: ps.executeUpdate();
+            ps.setString(1, code);
+            ps.executeUpdate();
         }
     }
-
-    // ------------------------------------------------------------------
-    // findAll
-    // ------------------------------------------------------------------
 
     /**
      * Returns every row in the urls table as a list of maps.
      * Each map contains keys: "code", "original_url", "hit_count", "created_at".
-     *
-     * TODO: Step 1 — open a connection via getConnection()
-     * TODO: Step 2 — prepare the SQL:
-     *                  SELECT code, original_url, hit_count, created_at
-     *                  FROM urls ORDER BY created_at DESC
-     * TODO: Step 3 — call executeQuery() and iterate the ResultSet with rs.next()
-     * TODO: Step 4 — for each row, create a Map<String, Object> and put:
-     *                  "code"         → rs.getString("code")
-     *                  "original_url" → rs.getString("original_url")
-     *                  "hit_count"    → rs.getInt("hit_count")
-     *                  "created_at"   → rs.getTimestamp("created_at").toString()
-     * TODO: Step 5 — add each map to the list and return the list
-     * TODO: Step 6 — close resources in a finally block (or try-with-resources)
      */
     public List<Map<String, Object>> findAll() throws SQLException {
         List<Map<String, Object>> results = new ArrayList<>();
-        // TODO: implement as described above
         String sql = "SELECT code, original_url, hit_count, created_at FROM urls ORDER BY created_at DESC";
         try (Connection conn = getConnection();
              PreparedStatement ps = conn.prepareStatement(sql);
              ResultSet rs = ps.executeQuery()) {
-            // TODO: while (rs.next()) {
-            //           Map<String, Object> row = new HashMap<>();
-            //           row.put("code",         rs.getString("code"));
-            //           row.put("original_url", rs.getString("original_url"));
-            //           row.put("hit_count",    rs.getInt("hit_count"));
-            //           row.put("created_at",   rs.getTimestamp("created_at").toString());
-            //           results.add(row);
-            //       }
+            while (rs.next()) {
+                Map<String, Object> row = new HashMap<>();
+                row.put("code",         rs.getString("code"));
+                row.put("original_url", rs.getString("original_url"));
+                row.put("hit_count",    rs.getInt("hit_count"));
+                row.put("created_at",   rs.getTimestamp("created_at").toString());
+                results.add(row);
+            }
         }
         return results;
     }

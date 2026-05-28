@@ -2,22 +2,27 @@ package io.github.meeth.urlshortener.servlet;
 
 import io.github.meeth.urlshortener.service.UrlShortenerService;
 
-import javax.servlet.ServletException;
-import javax.servlet.annotation.WebServlet;
-import javax.servlet.http.HttpServlet;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.sql.SQLException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
- * Accepts a long URL via POST and returns a short code.
+ * Accepts a long URL via POST and returns the full short URL as plain text.
  *
- * Endpoint: POST /shorten
- * Request parameter: "url" — the long URL to shorten
- * Response: plain-text short code (e.g. "aB3xYz")
+ * Endpoint : POST /shorten
+ * Parameter: url — the long URL to shorten
+ * Response : plain-text full short URL, e.g. http://localhost:8080/r/aB3xYz
  */
 @WebServlet(name = "ShortenServlet", urlPatterns = "/shorten")
 public class ShortenServlet extends HttpServlet {
+
+    private static final Logger LOG = Logger.getLogger(ShortenServlet.class.getName());
 
     private UrlShortenerService urlShortenerService;
 
@@ -30,33 +35,43 @@ public class ShortenServlet extends HttpServlet {
     protected void doPost(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
 
-        // TODO: Step 1 — get the "url" parameter from the request:
-        //                  String longUrl = req.getParameter("url");
+        // Step 1 — read the "url" parameter
+        String longUrl = req.getParameter("url");
 
-        // TODO: Step 2 — validate the parameter is not null and not blank;
-        //                  if invalid, send HTTP 400:
-        //                  resp.sendError(HttpServletResponse.SC_BAD_REQUEST, "Missing or empty 'url' parameter");
-        //                  return;
+        // Step 2 — validate: must be non-null and non-blank
+        if (longUrl == null || longUrl.trim().isEmpty()) {
+            resp.sendError(HttpServletResponse.SC_BAD_REQUEST, "Missing or empty 'url' parameter");
+            return;
+        }
+        longUrl = longUrl.trim();
 
-        // TODO: Step 3 — call the service to generate a short code:
-        //                  String code = urlShortenerService.shorten(longUrl);
-        //                  (wrap in try/catch SQLException and send 500 on error)
+        // Step 3 — generate and persist the short code
+        String code;
+        try {
+            code = urlShortenerService.shorten(longUrl);
+        } catch (SQLException e) {
+            LOG.log(Level.SEVERE, "Database error while shortening URL", e);
+            resp.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Database error");
+            return;
+        }
 
-        // TODO: Step 4 — build the full short URL using the request's scheme + host + port:
-        //                  String base = req.getScheme() + "://" + req.getServerName()
-        //                                + (req.getServerPort() != 80 && req.getServerPort() != 443
-        //                                   ? ":" + req.getServerPort() : "");
-        //                  String shortUrl = base + req.getContextPath() + "/r/" + code;
+        // Step 4 — build the full short URL
+        String scheme = req.getScheme();
+        String host   = req.getServerName();
+        int    port   = req.getServerPort();
+        String base   = scheme + "://" + host
+                + ((port == 80 || port == 443) ? "" : ":" + port);
+        String contextPath = req.getContextPath(); // "" when deployed at root
+        String shortUrl = base + contextPath + "/r/" + code;
 
-        // TODO: Step 5 — write the short URL as a plain-text response:
-        //                  resp.setContentType("text/plain;charset=UTF-8");
-        //                  resp.getWriter().write(shortUrl);
+        // Step 5 — return the short URL as plain text
+        resp.setContentType("text/plain;charset=UTF-8");
+        resp.getWriter().write(shortUrl);
     }
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
-        // GET is not supported on this endpoint; redirect to the index page
         resp.sendRedirect(req.getContextPath() + "/");
     }
 }

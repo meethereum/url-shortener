@@ -2,21 +2,26 @@ package io.github.meeth.urlshortener.servlet;
 
 import io.github.meeth.urlshortener.service.UrlShortenerService;
 
-import javax.servlet.ServletException;
-import javax.servlet.annotation.WebServlet;
-import javax.servlet.http.HttpServlet;
-import javax.servlet.http.HttpServletRequest;
-import javax.servlet.http.HttpServletResponse;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.annotation.WebServlet;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.sql.SQLException;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 
 /**
  * Resolves a short code and redirects the browser to the original URL.
  *
  * Endpoint: GET /r/{code}
- * Path info: the short code is the last segment of the URL (e.g. /r/aB3xYz → code = "aB3xYz")
+ * Response: 302 redirect to the original URL, 404 if code not found
  */
 @WebServlet(name = "RedirectServlet", urlPatterns = "/r/*")
 public class RedirectServlet extends HttpServlet {
+
+    private static final Logger LOG = Logger.getLogger(RedirectServlet.class.getName());
 
     private UrlShortenerService urlShortenerService;
 
@@ -29,23 +34,31 @@ public class RedirectServlet extends HttpServlet {
     protected void doGet(HttpServletRequest req, HttpServletResponse resp)
             throws ServletException, IOException {
 
-        // TODO: Step 1 — extract the short code from the URL path info:
-        //                  String pathInfo = req.getPathInfo();   // e.g. "/aB3xYz"
-        //                  if (pathInfo == null || pathInfo.length() <= 1) {
-        //                      resp.sendError(HttpServletResponse.SC_BAD_REQUEST, "Missing short code");
-        //                      return;
-        //                  }
-        //                  String code = pathInfo.substring(1);   // strip leading "/"
+        // Step 1 — extract the short code from the path  e.g. /r/aB3xYz → "aB3xYz"
+        String pathInfo = req.getPathInfo();
+        if (pathInfo == null || pathInfo.length() <= 1) {
+            resp.sendError(HttpServletResponse.SC_BAD_REQUEST, "Missing short code");
+            return;
+        }
+        String code = pathInfo.substring(1); // strip the leading "/"
 
-        // TODO: Step 2 — look up the original URL via the service:
-        //                  String originalUrl = urlShortenerService.getOriginalUrl(code);
-        //                  (wrap in try/catch SQLException and send 500 on error)
+        // Step 2 — look up the original URL (also increments hit count)
+        String originalUrl;
+        try {
+            originalUrl = urlShortenerService.getOriginalUrl(code);
+        } catch (SQLException e) {
+            LOG.log(Level.SEVERE, "Database error while resolving code: " + code, e);
+            resp.sendError(HttpServletResponse.SC_INTERNAL_SERVER_ERROR, "Database error");
+            return;
+        }
 
-        // TODO: Step 3 — if the original URL is null (code not found), send HTTP 404:
-        //                  resp.sendError(HttpServletResponse.SC_NOT_FOUND, "Short code not found: " + code);
-        //                  return;
+        // Step 3 — 404 if the code doesn't exist
+        if (originalUrl == null) {
+            resp.sendError(HttpServletResponse.SC_NOT_FOUND, "Short code not found: " + code);
+            return;
+        }
 
-        // TODO: Step 4 — redirect the browser to the original URL with HTTP 302:
-        //                  resp.sendRedirect(originalUrl);
+        // Step 4 — redirect to the original URL
+        resp.sendRedirect(originalUrl);
     }
 }
