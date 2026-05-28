@@ -1,0 +1,43 @@
+plugins {
+    id 'java'
+    id 'war'
+    id 'org.gretty' version '4.1.1'
+}
+
+group = 'io.github.meeth'
+version = '1.0-SNAPSHOT'
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_11
+    targetCompatibility = JavaVersion.VERSION_11
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // Servlet API (provided by Tomcat at runtime)
+    providedCompile 'javax.servlet:javax.servlet-api:4.0.1'
+
+    // PostgreSQL JDBC driver
+    implementation 'org.postgresql:postgresql:42.7.3'
+
+    // Local rate limiter jar
+    implementation files('../rate-limiter-java/build/libs/rate-limiter-java.jar')
+}
+
+gretty {
+    httpPort        = 8080
+    contextPath     = '/'
+    servletContainer = 'tomcat9'
+}
+
+// Ensure resources (db.properties) end up on the classpath
+sourceSets {
+    main {
+        resources {
+            srcDirs = ['src/main/resources']
+        }
+    }
+}

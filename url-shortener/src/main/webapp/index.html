@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>URL Shortener</title>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: #f0f2f5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem;
+      color: #1a1a2e;
+    }
+
+    .card {
+      background: #ffffff;
+      border-radius: 12px;
+      box-shadow: 0 4px 24px rgba(0,0,0,0.10);
+      padding: 2.5rem 2rem;
+      width: 100%;
+      max-width: 520px;
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      font-weight: 700;
+      margin-bottom: 0.4rem;
+      color: #16213e;
+    }
+
+    p.subtitle {
+      font-size: 0.95rem;
+      color: #555;
+      margin-bottom: 1.8rem;
+    }
+
+    label {
+      display: block;
+      font-size: 0.85rem;
+      font-weight: 600;
+      margin-bottom: 0.4rem;
+      color: #333;
+    }
+
+    input[type="url"] {
+      width: 100%;
+      padding: 0.65rem 0.9rem;
+      border: 1.5px solid #d1d5db;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      outline: none;
+      transition: border-color 0.2s;
+    }
+
+    input[type="url"]:focus {
+      border-color: #4f46e5;
+    }
+
+    button {
+      margin-top: 1rem;
+      width: 100%;
+      padding: 0.7rem;
+      background: #4f46e5;
+      color: #fff;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+
+    button:hover { background: #4338ca; }
+    button:disabled { background: #a5b4fc; cursor: not-allowed; }
+
+    #result-box {
+      display: none;
+      margin-top: 1.4rem;
+      padding: 1rem;
+      background: #f5f3ff;
+      border: 1.5px solid #c4b5fd;
+      border-radius: 8px;
+    }
+
+    #result-box p {
+      font-size: 0.85rem;
+      color: #555;
+      margin-bottom: 0.4rem;
+    }
+
+    #short-url-link {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #4f46e5;
+      word-break: break-all;
+      text-decoration: none;
+    }
+
+    #short-url-link:hover { text-decoration: underline; }
+
+    #copy-btn {
+      margin-top: 0.6rem;
+      width: auto;
+      padding: 0.4rem 1rem;
+      font-size: 0.85rem;
+      background: #6d28d9;
+    }
+
+    #copy-btn:hover { background: #5b21b6; }
+
+    #error-msg {
+      display: none;
+      margin-top: 1rem;
+      padding: 0.75rem 1rem;
+      background: #fef2f2;
+      border: 1.5px solid #fca5a5;
+      border-radius: 8px;
+      color: #b91c1c;
+      font-size: 0.9rem;
+    }
+
+    .stats-link {
+      margin-top: 1.5rem;
+      text-align: center;
+      font-size: 0.85rem;
+    }
+
+    .stats-link a {
+      color: #4f46e5;
+      text-decoration: none;
+    }
+
+    .stats-link a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h1>🔗 URL Shortener</h1>
+    <p class="subtitle">Paste a long URL below and get a short link instantly.</p>
+
+    <form id="shorten-form">
+      <label for="url-input">Long URL</label>
+      <input
+        type="url"
+        id="url-input"
+        name="url"
+        placeholder="https://example.com/very/long/path?query=value"
+        required
+      />
+      <button type="submit" id="submit-btn">Shorten</button>
+    </form>
+
+    <div id="error-msg"></div>
+
+    <div id="result-box">
+      <p>Your short URL:</p>
+      <a id="short-url-link" href="#" target="_blank" rel="noopener noreferrer"></a>
+      <br />
+      <button id="copy-btn" type="button">Copy</button>
+    </div>
+
+    <div class="stats-link">
+      <a href="/stats" target="_blank">View all stats →</a>
+    </div>
+  </div>
+
+  <script>
+    const form       = document.getElementById('shorten-form');
+    const urlInput   = document.getElementById('url-input');
+    const submitBtn  = document.getElementById('submit-btn');
+    const resultBox  = document.getElementById('result-box');
+    const shortLink  = document.getElementById('short-url-link');
+    const copyBtn    = document.getElementById('copy-btn');
+    const errorMsg   = document.getElementById('error-msg');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorMsg.style.display = 'none';
+      resultBox.style.display = 'none';
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Shortening…';
+
+      const formData = new FormData();
+      formData.append('url', urlInput.value.trim());
+
+      try {
+        const response = await fetch('/shorten', {
+          method: 'POST',
+          body: formData
+        });
+
+        const text = await response.text();
+
+        if (!response.ok) {
+          showError('Error ' + response.status + ': ' + text);
+          return;
+        }
+
+        shortLink.href        = text.trim();
+        shortLink.textContent = text.trim();
+        resultBox.style.display = 'block';
+      } catch (err) {
+        showError('Network error: ' + err.message);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Shorten';
+      }
+    });
+
+    copyBtn.addEventListener('click', () => {
+      navigator.clipboard.writeText(shortLink.href).then(() => {
+        copyBtn.textContent = 'Copied!';
+        setTimeout(() => { copyBtn.textContent = 'Copy'; }, 2000);
+      });
+    });
+
+    function showError(msg) {
+      errorMsg.textContent    = msg;
+      errorMsg.style.display  = 'block';
+    }
+  </script>
+
+</body>
+</html>
